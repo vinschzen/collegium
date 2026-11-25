@@ -1,0 +1,38 @@
+rules_version = '2';
+// The page may only ever CREATE documents. Nobody can read, edit or delete
+// from the browser; read the results in the Firebase console.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function str(v, lo, hi) { return v is string && v.size() >= lo && v.size() <= hi; }
+
+    // one application per WhatsApp number (the document id is the number's digits)
+    match /applications/{wa} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'tongue', 'wa', 'waRaw', 'q1', 'q2', 'q3', 'sealedAt', 'ua'])
+        && wa.matches('^[0-9]{8,15}$')
+        && request.resource.data.wa == wa
+        && str(request.resource.data.name, 2, 120)
+        && str(request.resource.data.tongue, 2, 120)
+        && str(request.resource.data.waRaw, 8, 40)
+        && str(request.resource.data.q1, 12, 6000)
+        && str(request.resource.data.q2, 12, 6000)
+        && str(request.resource.data.q3, 12, 6000)
+        && request.resource.data.sealedAt is timestamp
+        && str(request.resource.data.ua, 0, 200);
+      allow read, update, delete: if false;
+    }
+
+    // the die is cast once, and only for a sealed application
+    match /fates/{wa} {
+      allow create: if exists(/databases/$(database)/documents/applications/$(wa))
+        && request.resource.data.keys().hasOnly(['roll', 'verdict', 'quote', 'who', 'rolledAt'])
+        && request.resource.data.roll is int
+        && request.resource.data.roll >= 1 && request.resource.data.roll <= 20
+        && str(request.resource.data.verdict, 1, 40)
+        && str(request.resource.data.quote, 1, 300)
+        && str(request.resource.data.who, 1, 120)
+        && request.resource.data.rolledAt is timestamp;
+      allow read, update, delete: if false;
+    }
+  }
+}
