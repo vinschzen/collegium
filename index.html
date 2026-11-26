@@ -792,6 +792,65 @@ async function saveDoc(col, id, data) {
   } finally { clearTimeout(to); }
 }
 
+/* ---------- the ledger: a quiet record of each device's visit (never shown to players) ---------- */
+const TRACK = (() => {
+  const KEY = "anfv_dev";
+  const rid = () => { const a = new Uint8Array(12); (crypto.getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => a[i] = Math.random() * 256)); return Array.from(a, b => b.toString(16).padStart(2, "0")).join(""); };
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+  if (!st || !/^[a-f0-9]{24}$/.test(st.id || "")) {
+    const m = document.cookie.match(/(?:^|; )anfv_dev=([a-f0-9]{24})/);
+    st = { id: m ? m[1] : rid(), first: Date.now(), sessions: 0, activeMs: 0, writingMs: 0, maxPage: 0, sealed: false, wa: "", roll: 0 };
+  }
+  st.sessions++;
+  const alreadySealed = !!SEALED;
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+    try { document.cookie = `anfv_dev=${st.id}; Max-Age=${60 * 60 * 24 * 400}; Path=/; SameSite=Lax` + (location.protocol === "https:" ? "; Secure" : ""); } catch (e) {}
+  };
+  save();
+  const PAGES = ["Poster", "Details", "Admission", "Folio I", "Folio II", "Folio III"];
+  let visibleSince = document.visibilityState === "visible" ? Date.now() : 0, lastKey = 0, timer = 0, dirty = true;
+  const tickActive = () => { if (visibleSince) { const n = Date.now(); st.activeMs += n - visibleSince; visibleSince = n; } };
+  const chars = () => ["name", "tongue", "wa", "q1", "q2", "q3"].reduce((s, k) => s + String((typeof ANS !== "undefined" && ANS[k]) || "").length, 0);
+  const deviceKind = () => { const u = navigator.userAgent; return /iPad|Tablet/i.test(u) ? "Tablet" : /iPhone|Android.+Mobile|Mobile/i.test(u) ? "Phone" : "Desktop"; };
+  function flush(keepalive) {
+    tickActive(); save();
+    if (!FIREBASE.projectId || !dirty) return;
+    dirty = false;
+    const data = {
+      device: st.id, kind: deviceKind(), firstSeen: new Date(st.first), lastSeen: new Date(), sessions: st.sessions,
+      activeMs: Math.round(st.activeMs), writingMs: Math.round(st.writingMs), chars: chars(),
+      maxPage: st.maxPage, furthest: PAGES[st.maxPage] || "", sealed: !!st.sealed, wa: st.wa || "", roll: st.roll || 0,
+      alreadySealed, ua: navigator.userAgent.slice(0, 200), screen: `${screen.width}x${screen.height}`,
+      lang: (navigator.language || "").slice(0, 20), tz: ((Intl.DateTimeFormat().resolvedOptions() || {}).timeZone || "").slice(0, 40),
+      ref: (document.referrer || "").slice(0, 120),
+    };
+    const fields = {}; for (const k in data) fields[k] = typeof data[k] === "boolean" ? { booleanValue: data[k] } : fsVal(data[k]);
+    const mask = Object.keys(data).map(k => "updateMask.fieldPaths=" + k).join("&");
+    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/visits/${st.id}?key=${FIREBASE.apiKey}&${mask}`;
+    try { fetch(url, { method: "PATCH", keepalive: !!keepalive, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields }) }).catch(() => { dirty = true; }); } catch (e) { dirty = true; }
+  }
+  const soon = (ms = 4000) => { dirty = true; clearTimeout(timer); timer = setTimeout(() => flush(false), ms); };
+  // time spent writing: typing bursts, with pauses under six seconds counted as thinking
+  document.addEventListener("input", e => {
+    if (!e.target.closest || !e.target.closest("#forms")) return;
+    const n = Date.now(); if (lastKey && n - lastKey < 6000) st.writingMs += n - lastKey; lastKey = n; soon(15000);
+  }, true);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { tickActive(); visibleSince = 0; dirty = true; flush(true); }
+    else { visibleSince = Date.now(); }
+  });
+  addEventListener("pagehide", () => { dirty = true; flush(true); });
+  setInterval(() => { if (document.visibilityState === "visible") { dirty = true; flush(false); } }, 60000);
+  return {
+    page(i) { if (i > st.maxPage) { st.maxPage = i; soon(1500); } },
+    sealed(wa) { st.sealed = true; st.wa = wa; dirty = true; flush(false); },
+    roll(n) { st.roll = n; dirty = true; flush(false); },
+    start() { soon(2500); },
+  };
+})();
+
 /* ================= PAGES III–VI — the admission folio ================= */
 const SCRIPT = "PScript, 'Snell Roundhand', cursive";
 const ADM = {
@@ -1150,7 +1209,7 @@ async function sealApplication() {
     try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { out.value = text; out.classList.add("show"); }
   }
   say("Sealed.");
-  SEALED = { id, at: Date.now(), saved: !!res.ok }; writeSeal(SEALED); buildAdmission();
+  SEALED = { id, at: Date.now(), saved: !!res.ok }; writeSeal(SEALED); buildAdmission(); TRACK.sealed(id);
   const r = stamp.getBoundingClientRect();
   setTimeout(() => openNight(r.left + r.width / 2, r.top + r.height / 2, copied), out.classList.contains("show") ? 4000 : 1000);
 }
@@ -1414,7 +1473,7 @@ function revealFate(n) {
   night.querySelector(".nsrc").innerHTML = "\u2014 " + fmt(F.who).replace(/[\u0370-\u03ff]+/g, m => `<span class="el" lang="el">${m}</span>`) + (F.src ? ` <span class="nwork">${fmt(F.src)}</span>` : "");
   try { ANS.fate = n; saveAns(); } catch (e) {}
   if (SEALED && !SEALED.roll) {
-    SEALED.roll = n; writeSeal(SEALED); buildAdmission();
+    SEALED.roll = n; writeSeal(SEALED); buildAdmission(); TRACK.roll(n);
     saveDoc("fates", SEALED.id, { roll: n, verdict: VERDICT(n), quote: F.q, who: F.who.replace(/\{(zh|ar):([^}]+)\}/g, "$2"), rolledAt: new Date() }).catch(() => {});
   }
   night.classList.toggle("nat1", n === 1);
@@ -1522,7 +1581,7 @@ function frame() {
       if (to === 1) { p2Start = tr.T0 + (from === 0 ? P2_DELAY : 450); if (from === 2) resetDisc(); }
       if (from === 1 && to === 2) { resetDisc(); discItem().node.setAttribute("r", 0); }
       if (to >= 2) fStart[to] = tr.T0 + (from === 1 ? 1250 : FORM_IN);
-      cur = to; tr = null;
+      cur = to; tr = null; TRACK.page(cur);
     }
   }
   // layers that are off-screen are not painted at all
@@ -1586,6 +1645,7 @@ function srText() {
     if (start === 1) p2Start = now; else { fStart[start] = now; setP2(-1); discItem().node.setAttribute("r", 0); }
     turnT.textContent = ROMAN[Math.min(5, start + 1)];
   }
+  TRACK.page(cur); TRACK.start();
   kick();
 
   let to; addEventListener("resize", () => { clearTimeout(to); to = setTimeout(resize, 120); });

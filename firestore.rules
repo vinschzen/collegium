@@ -1,10 +1,14 @@
 rules_version = '2';
-// The page may only ever CREATE documents. Nobody can read, edit or delete
-// from the browser; read the results in the Firebase console.
+// Players can only ever CREATE applications and fates, and keep their own
+// visit record up to date. Only the admin account can read anything, at /admin.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function str(v, lo, hi) { return v is string && v.size() >= lo && v.size() <= hi; }
+    function num(v, hi) { return v is int && v >= 0 && v <= hi; }
+
+    // the one account allowed to open the ledger: paste its UID from Authentication > Users
+    function isAdmin() { return request.auth != null && request.auth.uid == "REPLACE_WITH_ADMIN_UID"; }
 
     // one application per WhatsApp number (the document id is the number's digits)
     match /applications/{wa} {
@@ -19,7 +23,8 @@ service cloud.firestore {
         && str(request.resource.data.q3, 12, 6000)
         && request.resource.data.sealedAt is timestamp
         && str(request.resource.data.ua, 0, 200);
-      allow read, update, delete: if false;
+      allow read: if isAdmin();
+      allow update, delete: if false;
     }
 
     // the die is cast once, and only for a sealed application
@@ -32,7 +37,35 @@ service cloud.firestore {
         && str(request.resource.data.quote, 1, 300)
         && str(request.resource.data.who, 1, 120)
         && request.resource.data.rolledAt is timestamp;
-      allow read, update, delete: if false;
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // one record per device: how far it read, how long it wrote, whether it sealed
+    match /visits/{device} {
+      allow create, update: if device.matches('^[a-f0-9]{24}$')
+        && request.resource.data.keys().hasOnly(['device', 'kind', 'firstSeen', 'lastSeen', 'sessions', 'activeMs', 'writingMs', 'chars',
+             'maxPage', 'furthest', 'sealed', 'wa', 'roll', 'alreadySealed', 'ua', 'screen', 'lang', 'tz', 'ref'])
+        && request.resource.data.device == device
+        && str(request.resource.data.kind, 0, 12)
+        && request.resource.data.firstSeen is timestamp
+        && request.resource.data.lastSeen is timestamp
+        && num(request.resource.data.sessions, 100000)
+        && num(request.resource.data.activeMs, 2000000000)
+        && num(request.resource.data.writingMs, 2000000000)
+        && num(request.resource.data.chars, 100000)
+        && num(request.resource.data.maxPage, 5)
+        && str(request.resource.data.furthest, 0, 20)
+        && request.resource.data.sealed is bool
+        && request.resource.data.alreadySealed is bool
+        && (request.resource.data.wa == '' || request.resource.data.wa.matches('^[0-9]{8,15}$'))
+        && num(request.resource.data.roll, 20)
+        && str(request.resource.data.ua, 0, 200)
+        && str(request.resource.data.screen, 0, 20)
+        && str(request.resource.data.lang, 0, 20)
+        && str(request.resource.data.tz, 0, 40)
+        && str(request.resource.data.ref, 0, 120);
+      allow read, delete: if isAdmin();
     }
   }
 }

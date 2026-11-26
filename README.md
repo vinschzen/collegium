@@ -12,7 +12,14 @@ Sealed applications are written to Cloud Firestore:
 - `applications/{whatsapp digits}`: name, mother tongue, WhatsApp, the three answers, time sealed
 - `fates/{whatsapp digits}`: the d20 roll, verdict and quote
 
-`firestore.rules` only allows creating documents, so the page can never read anyone's answers.
+- `visits/{device id}`: one record per device: furthest page, time spent writing, characters typed, whether it sealed
+
+`firestore.rules` lets players create applications and fates and update their own visit record; only the
+admin account (by UID) can read. Unsent answers are never uploaded, only their lengths and timings.
+
+## Admin
+`/admin` is a hidden ledger behind Firebase Authentication (email + password). It is not linked from the
+site and is marked noindex.
 One application per WhatsApp number is enforced by the database; a cookie (`anfv_sealed`) also
 stops the same browser applying twice.
 

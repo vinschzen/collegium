@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>The Registrar's Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;1,6..96,400&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the Registrar's own ledger, quiet and exact
+   IDEA: a bound admissions register, ruled lines and marginal figures
+   PICTURE: the funnel, drawn as ink bars down the page
+   COLOUR and TYPE: the folio's paper and ink, one oxblood accent; Bodoni Moda + Tinos
+   LAYOUT: figures first, then the sealed applications, then the ones that never sealed */
+:root{--paper:#f2efe8;--ink:#121110;--soft:rgba(18,17,16,.6);--rule:rgba(18,17,16,.16);--blood:#6e1a1a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font:16px/1.55 Tinos,"Times New Roman",serif;overflow-x:clip}
+.bod{font-family:"Bodoni Moda",Didot,serif}
+.caps{text-transform:uppercase;letter-spacing:.22em;font-size:12px;color:var(--soft)}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 80px}
+
+/* login */
+#login{min-height:100svh;display:grid;place-items:center;padding:24px}
+.card{width:min(380px,100%);text-align:center;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);padding:36px 6px 30px;position:relative}
+.card::before,.card::after{content:"";position:absolute;left:0;right:0;height:1px;background:var(--rule)}
+.card::before{top:5px}.card::after{bottom:5px}
+.card h1{font-family:"Bodoni Moda",serif;font-weight:400;font-size:34px;line-height:1.05;margin:10px 0 4px}
+.card .la{font-style:italic;color:var(--soft);margin:0 0 26px}
+.field{display:block;text-align:left;margin:0 0 16px}
+.field span{display:block;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--soft);margin-bottom:4px}
+.field input{width:100%;border:0;border-bottom:1px solid var(--ink);background:transparent;font-size:17px;padding:8px 2px;outline:none;border-radius:0}
+.field input:focus{border-bottom-width:2px}
+.btn{min-height:44px;padding:0 22px;border:1px solid var(--ink);background:transparent;cursor:pointer;letter-spacing:.18em;text-transform:uppercase;font-size:13px}
+.btn:hover,.btn:focus-visible{background:var(--ink);color:var(--paper);outline:none}
+.btn.quiet{border-color:transparent}
+.btn.quiet:hover{background:transparent;color:var(--ink);border-bottom-color:var(--ink)}
+.err{color:var(--blood);font-style:italic;min-height:1.6em;margin:14px 0 0;font-size:15px}
+
+/* ledger */
+#ledger{display:none}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;border-bottom:1px solid var(--ink);padding-bottom:16px}
+header.top h1{font-family:"Bodoni Moda",serif;font-weight:400;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:6px 0 0;text-wrap:balance}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stamp{font-size:13px;color:var(--soft);font-style:italic}
+.finding{font-family:"Bodoni Moda",serif;font-size:clamp(20px,2.6vw,26px);line-height:1.3;margin:26px 0 8px;max-width:46ch}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin:22px 0 34px}
+.tile{padding:16px 14px 14px;border-left:1px solid var(--rule)}
+.tile:first-child{border-left:0}
+.tile b{display:block;font-family:"Bodoni Moda",serif;font-weight:400;font-size:clamp(34px,4.4vw,50px);line-height:1;font-variant-numeric:lining-nums}
+.tile small{display:block;margin-top:6px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
+.tile i{display:block;font-size:13px;color:var(--soft);margin-top:2px}
+
+h2{font-family:"Bodoni Moda",serif;font-weight:400;font-size:clamp(24px,3vw,32px);margin:42px 0 4px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+h2 .n{font-size:14px;letter-spacing:.2em;color:var(--soft);font-family:Tinos,serif}
+.note{color:var(--soft);font-style:italic;margin:0 0 14px;font-size:15px}
+
+.funnel{display:grid;gap:7px;margin:14px 0 6px}
+.frow{display:grid;grid-template-columns:120px minmax(0,1fr) 92px;gap:12px;align-items:center}
+.frow .lbl{font-size:13px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.frow .bar{height:16px;background:repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 10%)}
+.frow .bar i{display:block;height:100%;background:var(--ink)}
+.frow.seal .bar i{background:var(--blood)}
+.frow .val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-top:1px solid var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:400;text-align:left;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);padding:12px 10px 8px;border-bottom:1px solid var(--rule);white-space:nowrap}
+td{padding:11px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.nw{white-space:nowrap}
+tr.main{cursor:pointer}
+tr.main:hover td{background:rgba(18,17,16,.035)}
+tr.main:focus-visible{outline:1px solid var(--ink);outline-offset:-1px}
+tr.detail td{background:rgba(18,17,16,.03);padding:4px 10px 18px}
+.qa{display:grid;gap:14px;max-width:72ch;padding-top:12px}
+.qa h4{margin:0;font-family:"Bodoni Moda",serif;font-weight:400;font-size:18px}
+.qa p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.quote{font-style:italic;color:var(--soft)}
+.pill{display:inline-block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--rule);padding:1px 8px;white-space:nowrap}
+.pill.blood{color:var(--blood);border-color:rgba(110,26,26,.35)}
+.dim{color:var(--soft)}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+a{color:inherit}
+.empty{padding:22px 10px;color:var(--soft);font-style:italic;border-bottom:1px solid var(--rule)}
+@media(max-width:600px){
+  table{font-size:14px}
+  .stack thead{display:none}
+  .stack tbody tr:not(.detail){display:grid;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .stack tbody tr:not(.detail) td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}
+  .stack td.empty{padding-inline-start:0 !important}
+  .stack tbody tr:not(.detail) td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);padding-top:2px}
+  .stack tr.detail{display:block}.stack tr.detail[hidden]{display:none}.stack tr.detail td{display:block}
+  .tiles{grid-template-columns:1fr 1fr}.tile{border-left:0;border-top:1px solid var(--rule)}.tile:nth-child(even){border-left:1px solid var(--rule)}
+  .tile:nth-child(-n+2){border-top:0}
+  .frow{grid-template-columns:86px minmax(0,1fr) 70px}
+}
+</style>
+</head>
+<body>
+
+<section id="login">
+  <form class="card" id="loginForm" autocomplete="on">
+    <div class="caps">The Collegium of Tongues</div>
+    <h1>The Registrar&rsquo;s Ledger</h1>
+    <p class="la">Custodi verbum.</p>
+    <label class="field"><span>Email</span><input id="email" type="email" autocomplete="username" required></label>
+    <label class="field"><span>Password</span><input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit" id="enter">Open the ledger</button>
+    <p class="err" id="loginErr" role="alert"></p>
+  </form>
+</section>
+
+<main id="ledger" class="wrap">
+  <header class="top">
+    <div>
+      <div class="caps">A Necessity for Violence &middot; admissions</div>
+      <h1>The Registrar&rsquo;s Ledger</h1>
+    </div>
+    <div class="actions">
+      <span class="stamp" id="stamp"></span>
+      <button class="btn" id="refresh" type="button">Refresh</button>
+      <button class="btn" id="csv" type="button">Copy CSV</button>
+      <button class="btn quiet" id="logout" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <p class="finding" id="finding"></p>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>How far they read <span class="n">devices by furthest page</span></h2>
+  <div class="funnel" id="funnel"></div>
+
+  <h2>Sealed <span class="n" id="sentN"></span></h2>
+  <p class="note">Applications that reached the Registrar. Tap a row to read the answers.</p>
+  <div class="scroll"><table class="stack" id="sent"></table></div>
+
+  <h2>Never sealed <span class="n" id="unsentN"></span></h2>
+  <p class="note">Devices that opened the page but did not press the seal. Only times and lengths are kept; unsent answers stay on the player&rsquo;s phone.</p>
+  <div class="scroll"><table class="stack" id="unsent"></table></div>
+</main>
+
+<script>
+{
+const FIREBASE = { projectId: "collegium-c0968", apiKey: "AIzaSyBjosvk04qCAKyb15aqoXjcT6EY1kpCx0Q" };
+const PAGES = ["Poster", "Details", "Admission", "Folio I", "Folio II", "Folio III"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const tz = "Asia/Jakarta";
+const fmtDate = d => d ? d.toLocaleString("en-GB", { timeZone: tz, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+const fmtDur = ms => { ms = +ms || 0; if (ms < 1000) return ms ? "<1s" : "—"; const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60; return h ? `${h}h ${m}m` : m ? `${m}m ${String(r).padStart(2, "0")}s` : `${r}s`; };
+const VERDICT = n => n === 1 ? "Maledictus" : n === 20 ? "Benedictus" : n <= 6 ? "Infaustus" : n <= 14 ? "Incertus" : "Faustus";
+
+let token = null, data = null;
+try { const t = JSON.parse(sessionStorage.getItem("ledger") || "null"); if (t && t.exp > Date.now()) token = t; } catch (e) {}
+
+/* sign in with Firebase Auth (email + password), no SDK */
+async function signIn(email, password) {
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE.apiKey}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error && j.error.message) || "SIGN_IN_FAILED");
+  return { id: j.idToken, refresh: j.refreshToken, exp: Date.now() + (+j.expiresIn - 60) * 1000 };
+}
+async function refreshToken() {
+  const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE.apiKey}`, {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(token.refresh),
+  });
+  const j = await r.json(); if (!r.ok) throw new Error("REFRESH");
+  token = { id: j.id_token, refresh: j.refresh_token, exp: Date.now() + (+j.expires_in - 60) * 1000 };
+  sessionStorage.setItem("ledger", JSON.stringify(token));
+}
+
+const val = v => v == null ? null : "stringValue" in v ? v.stringValue : "integerValue" in v ? +v.integerValue : "doubleValue" in v ? +v.doubleValue : "booleanValue" in v ? v.booleanValue : "timestampValue" in v ? new Date(v.timestampValue) : null;
+async function list(col) {
+  const out = []; let page = "";
+  do {
+    if (token.exp < Date.now()) await refreshToken();
+    const r = await fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/${col}?pageSize=300${page ? "&pageToken=" + encodeURIComponent(page) : ""}`, { headers: { Authorization: "Bearer " + token.id } });
+    if (r.status === 401 || r.status === 403) throw new Error("DENIED");
+    const j = await r.json();
+    for (const d of j.documents || []) { const o = { _id: d.name.split("/").pop() }; for (const k in d.fields || {}) o[k] = val(d.fields[k]); out.push(o); }
+    page = j.nextPageToken || "";
+  } while (page);
+  return out;
+}
+
+async function load() {
+  $("refresh").disabled = true; $("stamp").textContent = "Reading…";
+  try {
+    const [apps, fates, visits] = await Promise.all([list("applications"), list("fates"), list("visits")]);
+    data = { apps, fates, visits };
+    render();
+    $("stamp").textContent = "Read at " + new Date().toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
+  } catch (e) {
+    if (e.message === "DENIED") { logout("This account may not read the ledger."); return; }
+    $("stamp").textContent = "Could not reach the ledger. Try Refresh.";
+  } finally { $("refresh").disabled = false; }
+}
+
+function render() {
+  const { apps, fates, visits } = data;
+  const fateBy = Object.fromEntries(fates.map(f => [f._id, f]));
+  const visitByWa = {}; for (const v of visits) if (v.wa) visitByWa[v.wa] = v;
+  const devices = visits.length;
+  const startedWriting = visits.filter(v => (v.writingMs || 0) > 0).length;
+  const sealedDevices = visits.filter(v => v.sealed).length;
+  const sealed = apps.length;
+  const writeTimes = apps.map(a => (visitByWa[a._id] || {}).writingMs || 0).filter(Boolean).sort((a, b) => a - b);
+  const median = writeTimes.length ? writeTimes[Math.floor(writeTimes.length / 2)] : 0;
+  const rate = devices ? Math.round(sealedDevices / devices * 100) : 0;
+  const phones = visits.filter(v => v.kind === "Phone").length;
+
+  $("finding").textContent = devices
+    ? `${sealed} of ${devices} device${devices === 1 ? "" : "s"} sealed an application (${rate}%). ${startedWriting - sealedDevices > 0 ? `${startedWriting - sealedDevices} started writing and stopped.` : "Nobody has abandoned an answer yet."}`
+    : "The ledger is empty. No one has opened the page yet.";
+  const tiles = [
+    [devices, "Unique devices", `${phones} on phones`],
+    [visits.filter(v => (v.maxPage || 0) >= 2).length, "Reached admission", "opened the folio"],
+    [startedWriting, "Started writing", "typed in a field"],
+    [sealed, "Sealed", `${rate}% of devices`],
+    [fmtDur(median), "Median writing", "for sealed applications"],
+  ];
+  $("tiles").innerHTML = tiles.map(([b, s, i]) => `<div class="tile"><b>${esc(b)}</b><small>${esc(s)}</small><i>${esc(i)}</i></div>`).join("");
+
+  const reach = PAGES.map((p, i) => visits.filter(v => (v.maxPage || 0) >= i).length);
+  const rows = PAGES.map((p, i) => [p, reach[i]]).concat([["Sealed", sealedDevices]]);
+  const max = Math.max(1, devices);
+  $("funnel").innerHTML = rows.map(([l, n], i) => `<div class="frow${i === rows.length - 1 ? " seal" : ""}"><span class="lbl">${esc(l)}</span><span class="bar"><i style="width:${(n / max * 100).toFixed(1)}%"></i></span><span class="val">${n} · ${Math.round(n / max * 100)}%</span></div>`).join("");
+
+  // sealed
+  const S = apps.slice().sort((a, b) => (b.sealedAt || 0) - (a.sealedAt || 0));
+  $("sentN").textContent = S.length + " application" + (S.length === 1 ? "" : "s");
+  const sh = ["Name", "WhatsApp", "Mother tongue", "Sealed", "Die", "Writing", "Device"];
+  $("sent").innerHTML = S.length ? `<thead><tr>${sh.map((h, i) => `<th${i === 5 ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>` + S.map((a, i) => {
+    const f = fateBy[a._id], v = visitByWa[a._id] || {};
+    const wa = String(a.wa || a._id);
+    const die = f ? `<span class="pill${f.roll === 1 ? " blood" : ""}">${f.roll} · ${esc(f.verdict || VERDICT(f.roll))}</span>` : `<span class="dim">not rolled</span>`;
+    return `<tr class="main" tabindex="0" data-i="${i}" aria-expanded="false">
+      <td data-l="Name"><b>${esc(a.name)}</b></td>
+      <td data-l="WhatsApp" class="nw"><a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">+${esc(wa)}</a></td>
+      <td data-l="Mother tongue">${esc(a.tongue)}</td>
+      <td data-l="Sealed" class="nw">${esc(fmtDate(a.sealedAt))}</td>
+      <td data-l="Die">${die}</td>
+      <td data-l="Writing" class="num">${esc(fmtDur(v.writingMs))}</td>
+      <td data-l="Device" class="nw dim">${esc(v.kind || "—")}</td></tr>
+      <tr class="detail" hidden><td colspan="7"><div class="qa">
+        <div><h4>I. What brought you here?</h4><p>${esc(a.q1)}</p></div>
+        <div><h4>II. At what cost?</h4><p>${esc(a.q2)}</p></div>
+        <div><h4>III. What do you swear upon?</h4><p>${esc(a.q3)}</p></div>
+        ${f ? `<div><h4>The die: ${f.roll}, <i>${esc(f.verdict)}</i></h4><p class="quote">“${esc(f.quote)}” — ${esc(f.who)}</p></div>` : ""}
+      </div></td></tr>`;
+  }).join("") + "</tbody>" : `<tbody><tr><td class="empty">No applications have been sealed yet.</td></tr></tbody>`;
+
+  // never sealed
+  const U = visits.filter(v => !v.sealed).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+  $("unsentN").textContent = U.length + " device" + (U.length === 1 ? "" : "s");
+  const uh = ["Device", "First seen", "Last seen", "Visits", "Furthest", "Writing", "Typed", "Status"];
+  $("unsent").innerHTML = U.length ? `<thead><tr>${uh.map((h, i) => `<th${[3, 5, 6].includes(i) ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>` + U.map(v => {
+    const status = v.alreadySealed ? "Returned after sealing" : (v.writingMs || 0) > 0 ? "Wrote, did not seal" : (v.maxPage || 0) >= 3 ? "Opened the questions" : "Only looked";
+    return `<tr><td data-l="Device" class="nw">${esc(v.kind || "—")} <span class="mono dim">${esc(String(v._id).slice(0, 6))}</span></td>
+      <td data-l="First seen" class="nw">${esc(fmtDate(v.firstSeen))}</td>
+      <td data-l="Last seen" class="nw">${esc(fmtDate(v.lastSeen))}</td>
+      <td data-l="Visits" class="num">${esc(v.sessions || 1)}</td>
+      <td data-l="Furthest" class="nw">${esc(v.furthest || PAGES[v.maxPage || 0])}</td>
+      <td data-l="Writing" class="num">${esc(fmtDur(v.writingMs))}</td>
+      <td data-l="Typed" class="num">${esc(v.chars || 0)} ch</td>
+      <td data-l="Status"><span class="pill${(v.writingMs || 0) > 0 && !v.alreadySealed ? " blood" : ""}">${esc(status)}</span></td></tr>`;
+  }).join("") + "</tbody>" : `<tbody><tr><td class="empty">Everyone who opened the page has sealed.</td></tr></tbody>`;
+}
+
+$("sent").addEventListener("click", e => { const tr = e.target.closest("tr.main"); if (!tr || e.target.closest("a")) return; toggle(tr); });
+$("sent").addEventListener("keydown", e => { const tr = e.target.closest("tr.main"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(tr); } });
+function toggle(tr) { const d = tr.nextElementSibling, open = d.hidden; d.hidden = !open; tr.setAttribute("aria-expanded", open); }
+
+$("csv").addEventListener("click", async () => {
+  if (!data) return;
+  const fateBy = Object.fromEntries(data.fates.map(f => [f._id, f]));
+  const byWa = {}; for (const v of data.visits) if (v.wa) byWa[v.wa] = v;
+  const cell = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
+  const lines = [["status", "name", "whatsapp", "tongue", "sealed_at", "roll", "verdict", "writing_seconds", "device", "first_seen", "last_seen", "furthest", "chars", "q1", "q2", "q3"].join(",")];
+  for (const a of data.apps) { const f = fateBy[a._id] || {}, v = byWa[a._id] || {}; lines.push(["sealed", a.name, a.wa, a.tongue, a.sealedAt && a.sealedAt.toISOString(), f.roll || "", f.verdict || "", Math.round((v.writingMs || 0) / 1000), v.kind || "", v.firstSeen && v.firstSeen.toISOString(), v.lastSeen && v.lastSeen.toISOString(), v.furthest || "", v.chars || "", a.q1, a.q2, a.q3].map(cell).join(",")); }
+  for (const v of data.visits.filter(v => !v.sealed)) lines.push(["unsent", "", "", "", "", "", "", Math.round((v.writingMs || 0) / 1000), v.kind || "", v.firstSeen && v.firstSeen.toISOString(), v.lastSeen && v.lastSeen.toISOString(), v.furthest || "", v.chars || 0, "", "", ""].map(cell).join(","));
+  try { await navigator.clipboard.writeText(lines.join("\n")); $("stamp").textContent = "CSV copied."; } catch (e) { $("stamp").textContent = "Copy was blocked by the browser."; }
+});
+
+function show(on) { $("login").style.display = on ? "none" : ""; $("ledger").style.display = on ? "block" : "none"; }
+function logout(msg) { token = null; data = null; sessionStorage.removeItem("ledger"); show(false); $("loginErr").textContent = msg || ""; $("password").value = ""; }
+$("logout").addEventListener("click", () => logout());
+$("refresh").addEventListener("click", load);
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("enter").disabled = true; $("loginErr").textContent = "";
+  try {
+    token = await signIn($("email").value.trim(), $("password").value);
+    sessionStorage.setItem("ledger", JSON.stringify(token));
+    show(true); load();
+  } catch (err) {
+    const m = err.message || "";
+    $("loginErr").textContent = /PASSWORD|EMAIL|CREDENTIAL|USER/.test(m) ? "That is not the Registrar’s hand." : /TOO_MANY/.test(m) ? "Too many attempts. Wait a little." : "The ledger could not be opened.";
+  } finally { $("enter").disabled = false; }
+});
+if (token) { show(true); load(); } else show(false);
+}
+</script>
+</body>
+</html>
